@@ -26,8 +26,8 @@ export default function HomePage() {
             Amigo Secreto
           </h1>
           <p className="text-xl text-slate-600 mb-10 max-w-2xl mx-auto leading-relaxed">
-            Organizá el intercambio de regalos con tu equipo de trabajo.
-            Sorteo automático, wishlists, mensajes anónimos y tracking de regalos.
+            Organiza el intercambio de regalos con tu equipo de trabajo.
+            Sorteo automático, wishlists, mensajes anónimos y seguimiento de regalos.
             ¡Todo en un solo lugar!
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16">
@@ -54,12 +54,12 @@ export default function HomePage() {
             <FeatureCard
               emoji="💬"
               title="Mensajes anónimos"
-              description="Enviá pistas y mensajes sin revelar tu identidad."
+              description="Envía pistas y mensajes sin revelar tu identidad."
             />
             <FeatureCard
               emoji="🎁"
-              title="Tracking"
-              description="Seguí el estado de tu regalo: planeando, comprado, envuelto, entregado."
+              title="Seguimiento"
+              description="Lleva el control de tu regalo: planeando, comprado, envuelto, entregado."
             />
           </div>
         </div>

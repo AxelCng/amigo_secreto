@@ -48,7 +48,7 @@ export default function RegisterPage() {
 
       if (authError) {
         if (authError.message.includes('already registered')) {
-          setError('Ya existe un usuario con ese nombre. Probá iniciar sesión.')
+          setError('Ya existe un usuario con ese nombre. Prueba iniciar sesión.')
         } else {
           setError(authError.message)
         }
@@ -58,7 +58,7 @@ export default function RegisterPage() {
       router.push('/dashboard')
       router.refresh()
     } catch {
-      setError('Error al crear la cuenta. Intentá de nuevo.')
+      setError('Error al crear la cuenta. Intenta de nuevo.')
     } finally {
       setLoading(false)
     }
@@ -79,7 +79,7 @@ export default function RegisterPage() {
             Crear Cuenta
           </h1>
           <p className="text-slate-500 mt-2">
-            Registrate para participar del amigo secreto
+            Regístrate para participar en el amigo secreto
           </p>
         </div>
 
@@ -150,7 +150,7 @@ export default function RegisterPage() {
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Repetí tu contraseña"
+              placeholder="Repite tu contraseña"
               className="input-field"
               required
               minLength={6}
@@ -166,7 +166,7 @@ export default function RegisterPage() {
           </button>
 
           <p className="text-center text-sm text-slate-500">
-            ¿Ya tenés cuenta?{' '}
+            ¿Ya tienes cuenta?{' '}
             <Link href="/login" className="text-emerald-600 font-semibold hover:underline">
               Iniciar sesión
             </Link>

@@ -66,6 +66,7 @@ export type Message = {
   receiver_id: string
   content: string
   is_anonymous: boolean
+  is_from_receiver?: boolean
   created_at: string
   sender?: Profile
 }

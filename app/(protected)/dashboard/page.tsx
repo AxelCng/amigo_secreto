@@ -95,7 +95,7 @@ export default function DashboardPage() {
             No estás en ningún grupo todavía
           </h2>
           <p className="text-slate-500 mb-6">
-            Creá un grupo nuevo o unite a uno existente con un código de invitación.
+            Crea un grupo nuevo o únete a uno existente con un código de invitación.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link href="/groups/create" className="btn-primary">

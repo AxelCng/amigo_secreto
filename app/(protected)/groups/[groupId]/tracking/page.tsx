@@ -155,7 +155,7 @@ export default function TrackingPage({ params }: { params: { groupId: string } }
           Todavía no se hizo el sorteo
         </h2>
         <p className="text-slate-500">
-          Acá vas a poder llevar el seguimiento del regalo para tu amigo secreto.
+          Aquí podrás llevar el seguimiento del regalo para tu amigo secreto.
         </p>
       </div>
     )
@@ -168,7 +168,7 @@ export default function TrackingPage({ params }: { params: { groupId: string } }
           🎁 Seguimiento del regalo para {receiverProfile?.display_name}
         </h2>
         <p className="text-sm text-emerald-700 mt-1">
-          Esta información es 100% privada, solo vos la podés ver.
+          Esta información es 100% privada, solo tú puedes verla.
         </p>
       </div>
 

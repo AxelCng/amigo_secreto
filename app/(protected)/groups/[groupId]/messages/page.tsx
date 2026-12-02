@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import type { Message, Profile } from '@/types/database'
+import type { Message } from '@/types/database'
 
 export default function MessagesPage({ params }: { params: { groupId: string } }) {
   const router = useRouter()
@@ -12,23 +12,21 @@ export default function MessagesPage({ params }: { params: { groupId: string } }
   const [isDrawn, setIsDrawn] = useState(false)
   const [isRevealed, setIsRevealed] = useState(false)
 
-  // Messages I sent (to my assigned person)
-  const [sentMessages, setSentMessages] = useState<Message[]>([])
+  // Hilo 1: conversación con la persona a la que le regalo (soy su amigo secreto)
+  const [giverThreadMessages, setGiverThreadMessages] = useState<Message[]>([])
   const [receiverId, setReceiverId] = useState('')
   const [receiverName, setReceiverName] = useState('')
 
-  // Messages I received (from my amigo secreto)
-  const [receivedMessages, setReceivedMessages] = useState<Message[]>([])
-  const [senderName, setSenderName] = useState<string | null>(null)
+  // Hilo 2: conversación con mi amigo secreto (soy quien recibe el regalo)
+  const [santaThreadMessages, setSantaThreadMessages] = useState<Message[]>([])
+  const [santaName, setSantaName] = useState<string | null>(null)
 
   const [newMessage, setNewMessage] = useState('')
-  const [sendingTo, setSendingTo] = useState<'receiver' | 'sender'>('receiver')
+  const [activeTab, setActiveTab] = useState<'to_receiver' | 'with_santa'>('to_receiver')
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
   const messagesEndRef = useRef<HTMLDivElement>(null)
-
-  // Find who assigned to give to me (my secret santa)
-  const [myGiverId, setMyGiverId] = useState('')
 
   const loadData = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser()
@@ -40,14 +38,18 @@ export default function MessagesPage({ params }: { params: { groupId: string } }
       .select('is_drawn, is_revealed')
       .eq('id', params.groupId)
       .single()
+
     if (group) {
       setIsDrawn(group.is_drawn)
       setIsRevealed(group.is_revealed)
     }
 
-    if (!group?.is_drawn) { setLoading(false); return }
+    if (!group?.is_drawn) {
+      setLoading(false)
+      return
+    }
 
-    // My assignment (I give to this person)
+    // A quién le regalo
     const { data: myAssignment } = await supabase
       .from('assignments')
       .select('receiver_id')
@@ -55,17 +57,18 @@ export default function MessagesPage({ params }: { params: { groupId: string } }
       .eq('giver_id', user.id)
       .single()
 
-    if (myAssignment) {
-      setReceiverId(myAssignment.receiver_id)
+    const targetReceiverId = myAssignment?.receiver_id || ''
+    if (targetReceiverId) {
+      setReceiverId(targetReceiverId)
       const { data: profile } = await supabase
         .from('profiles')
         .select('display_name')
-        .eq('id', myAssignment.receiver_id)
+        .eq('id', targetReceiverId)
         .single()
       if (profile) setReceiverName(profile.display_name)
     }
 
-    // Who is giving to me? (only visible once revealed)
+    // Quién es mi amigo secreto (solo visible cuando se revela el sorteo)
     if (group.is_revealed) {
       const { data: giverAssignment } = await supabase
         .from('assignments')
@@ -73,35 +76,41 @@ export default function MessagesPage({ params }: { params: { groupId: string } }
         .eq('group_id', params.groupId)
         .eq('receiver_id', user.id)
         .single()
+
       if (giverAssignment) {
-        setMyGiverId(giverAssignment.giver_id)
         const { data: giverProfile } = await supabase
           .from('profiles')
           .select('display_name')
           .eq('id', giverAssignment.giver_id)
           .single()
-        if (giverProfile) setSenderName(giverProfile.display_name)
+        if (giverProfile) setSantaName(giverProfile.display_name)
       }
     }
 
-    // Messages I sent to my person
-    const { data: sent } = await supabase
+    // Cargar todos mis mensajes en este grupo (RLS filtra donde soy sender o receiver)
+    const { data: allMessages } = await supabase
       .from('messages')
       .select('*')
       .eq('group_id', params.groupId)
-      .eq('sender_id', user.id)
-      .eq('receiver_id', myAssignment?.receiver_id || '')
-      .order('created_at')
-    if (sent) setSentMessages(sent)
+      .order('created_at', { ascending: true })
 
-    // Messages I received from my amigo secreto
-    const { data: received } = await supabase
-      .from('messages')
-      .select('*')
-      .eq('group_id', params.groupId)
-      .eq('receiver_id', user.id)
-      .order('created_at')
-    if (received) setReceivedMessages(received)
+    if (allMessages) {
+      // Hilo 1: yo como amigo secreto <-> mi asignado
+      const forMyReceiver = allMessages.filter(
+        (m) =>
+          (m.sender_id === user.id && m.receiver_id === targetReceiverId && !m.is_from_receiver) ||
+          (m.sender_id === targetReceiverId && m.receiver_id === user.id && m.is_from_receiver)
+      )
+      setGiverThreadMessages(forMyReceiver)
+
+      // Hilo 2: mi amigo secreto <-> yo como receptor
+      const withMySanta = allMessages.filter(
+        (m) =>
+          (m.receiver_id === user.id && !m.is_from_receiver) ||
+          (m.sender_id === user.id && m.is_from_receiver)
+      )
+      setSantaThreadMessages(withMySanta)
+    }
 
     setLoading(false)
   }, [params.groupId, router, supabase])
@@ -110,29 +119,73 @@ export default function MessagesPage({ params }: { params: { groupId: string } }
     loadData()
   }, [loadData])
 
+  // Suscripción en tiempo real para recibir mensajes nuevos al instante
+  useEffect(() => {
+    if (!isDrawn) return
+
+    const channel = supabase
+      .channel(`messages:${params.groupId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: `group_id=eq.${params.groupId}`,
+        },
+        () => {
+          loadData()
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [isDrawn, params.groupId, loadData, supabase])
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [sentMessages, receivedMessages])
+  }, [giverThreadMessages, santaThreadMessages, activeTab])
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault()
-    const targetId = sendingTo === 'receiver' ? receiverId : myGiverId
-    if (!newMessage.trim() || !targetId) return
+    const content = newMessage.trim()
+    if (!content || sending) return
+    setError('')
     setSending(true)
 
-    const { error: sendError } = await supabase.from('messages').insert({
-      group_id: params.groupId,
-      sender_id: userId,
-      receiver_id: targetId,
-      content: newMessage.trim(),
-      is_anonymous: !isRevealed,
-    })
+    try {
+      if (activeTab === 'to_receiver') {
+        if (!receiverId) return
+        const { error: sendError } = await supabase.from('messages').insert({
+          group_id: params.groupId,
+          sender_id: userId,
+          receiver_id: receiverId,
+          content,
+          is_anonymous: !isRevealed,
+          is_from_receiver: false,
+        })
+        if (sendError) {
+          setError('No se pudo enviar el mensaje: ' + sendError.message)
+          return
+        }
+      } else {
+        const { error: replyError } = await supabase.rpc('reply_to_secret_santa', {
+          p_group_id: params.groupId,
+          p_content: content,
+        })
+        if (replyError) {
+          setError('No se pudo enviar tu respuesta: ' + replyError.message)
+          return
+        }
+      }
 
-    if (!sendError) {
       setNewMessage('')
       await loadData()
+    } finally {
+      setSending(false)
     }
-    setSending(false)
   }
 
   if (loading) {
@@ -148,7 +201,7 @@ export default function MessagesPage({ params }: { params: { groupId: string } }
       <div className="card text-center py-16">
         <div className="text-6xl mb-4">🤐</div>
         <h2 className="text-xl font-bold text-slate-800 mb-2">
-          Todavía no se hizo el sorteo
+          Todavía no se realizó el sorteo
         </h2>
         <p className="text-slate-500">
           Los mensajes anónimos se habilitan después del sorteo.
@@ -157,107 +210,140 @@ export default function MessagesPage({ params }: { params: { groupId: string } }
     )
   }
 
+  const currentMessages =
+    activeTab === 'to_receiver' ? giverThreadMessages : santaThreadMessages
+
   return (
-    <div className="space-y-6">
-      {/* Tab: Send to my person / View from my secret santa */}
+    <div className="space-y-4">
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm">
+          ⚠️ {error}
+        </div>
+      )}
+
+      {/* Selector de conversación */}
       <div className="grid grid-cols-2 gap-1.5 bg-white rounded-xl p-1 shadow-sm border border-slate-100">
         <button
-          onClick={() => setSendingTo('receiver')}
+          onClick={() => setActiveTab('to_receiver')}
           className={`px-3 py-2.5 rounded-lg text-xs sm:text-sm font-medium transition-all truncate ${
-            sendingTo === 'receiver'
+            activeTab === 'to_receiver'
               ? 'bg-emerald-600 text-white shadow-md'
               : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
-          ✉️ A {receiverName.split(' ')[0]}
+          🎁 Para {receiverName.split(' ')[0]} ({giverThreadMessages.length})
         </button>
         <button
-          onClick={() => setSendingTo('sender')}
+          onClick={() => setActiveTab('with_santa')}
           className={`px-3 py-2.5 rounded-lg text-xs sm:text-sm font-medium transition-all truncate ${
-            sendingTo === 'sender'
+            activeTab === 'with_santa'
               ? 'bg-purple-600 text-white shadow-md'
               : 'text-slate-600 hover:bg-slate-50'
           }`}
         >
-          📨 De mi amigo ({receivedMessages.length})
+          🕵️ Mi amigo secreto ({santaThreadMessages.length})
         </button>
       </div>
 
-      {/* Messages: To my assigned person */}
-      {sendingTo === 'receiver' && (
-        <div className="card">
-          <h3 className="font-bold text-emerald-800 mb-4">
-            ✉️ Mensajes a {receiverName}
-            {!isRevealed && <span className="text-sm font-normal text-slate-400 ml-2">(anónimos)</span>}
-          </h3>
+      {/* Chat */}
+      <div className="card">
+        <div className="flex items-center justify-between mb-4">
+          {activeTab === 'to_receiver' ? (
+            <h3 className="font-bold text-emerald-800">
+              🎁 Chat con {receiverName}
+              {!isRevealed && (
+                <span className="text-xs sm:text-sm font-normal text-slate-400 ml-2">
+                  (tú eres anónimo)
+                </span>
+              )}
+            </h3>
+          ) : (
+            <h3 className="font-bold text-purple-800">
+              🕵️ Chat con {isRevealed && santaName ? santaName : 'tu Amigo Secreto'}
+              {!isRevealed && (
+                <span className="text-xs sm:text-sm font-normal text-slate-400 ml-2">
+                  (identidad oculta)
+                </span>
+              )}
+            </h3>
+          )}
+          <button
+            type="button"
+            onClick={() => loadData()}
+            className="text-xs text-slate-500 hover:text-slate-700 px-2 py-1 rounded-lg hover:bg-slate-100"
+            title="Actualizar mensajes"
+          >
+            🔄
+          </button>
+        </div>
 
-          <div className="space-y-3 mb-4 max-h-96 overflow-y-auto">
-            {sentMessages.length === 0 ? (
-              <p className="text-center text-slate-400 py-8">
-                No le enviaste mensajes todavía. ¡Mandá una pista! 🕵️
-              </p>
-            ) : (
-              sentMessages.map((msg) => (
-                <div key={msg.id} className="flex justify-end">
-                  <div className="bg-emerald-100 text-emerald-800 px-4 py-2 rounded-2xl rounded-br-sm max-w-sm">
-                    <p>{msg.content}</p>
-                    <p className="text-xs text-emerald-500 mt-1 text-right">
+        <div className="space-y-3 mb-4 h-[48vh] sm:h-96 overflow-y-auto pr-1">
+          {currentMessages.length === 0 ? (
+            <p className="text-center text-slate-400 py-12 text-sm">
+              {activeTab === 'to_receiver'
+                ? 'Aún no le enviaste mensajes. ¡Envía una pista o pregúntale qué le gustaría recibir! 🕵️'
+                : 'Tu amigo secreto aún no te escribe, pero puedes dejarle un mensaje o pista aquí 👇'}
+            </p>
+          ) : (
+            currentMessages.map((msg) => {
+              const isMine = msg.sender_id === userId
+              const bubbleClass = isMine
+                ? activeTab === 'to_receiver'
+                  ? 'bg-emerald-600 text-white rounded-br-sm'
+                  : 'bg-purple-600 text-white rounded-br-sm'
+                : activeTab === 'to_receiver'
+                  ? 'bg-slate-100 text-slate-800 rounded-bl-sm'
+                  : 'bg-purple-100 text-purple-900 rounded-bl-sm'
+              const timeClass = isMine
+                ? 'text-white/75 text-right'
+                : activeTab === 'to_receiver'
+                  ? 'text-slate-400'
+                  : 'text-purple-500'
+
+              return (
+                <div
+                  key={msg.id}
+                  className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
+                >
+                  <div className={`px-4 py-2.5 rounded-2xl max-w-[85%] sm:max-w-sm ${bubbleClass}`}>
+                    <p className="text-sm sm:text-base break-words">{msg.content}</p>
+                    <p className={`text-[11px] mt-1 ${timeClass}`}>
                       {new Date(msg.created_at).toLocaleString('es-ES', {
-                        hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short'
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        day: 'numeric',
+                        month: 'short',
                       })}
                     </p>
                   </div>
                 </div>
-              ))
-            )}
-            <div ref={messagesEndRef} />
-          </div>
-
-          <form onSubmit={handleSend} className="flex gap-2">
-            <input
-              type="text"
-              value={newMessage}
-              onChange={(e) => setNewMessage(e.target.value)}
-              placeholder="Escribí un mensaje o pista anónima..."
-              className="input-field flex-1"
-              autoFocus
-            />
-            <button type="submit" disabled={sending || !newMessage.trim()} className="btn-primary !px-4">
-              {sending ? '⏳' : '📤'}
-            </button>
-          </form>
+              )
+            })
+          )}
+          <div ref={messagesEndRef} />
         </div>
-      )}
 
-      {/* Messages: From my secret santa */}
-      {sendingTo === 'sender' && (
-        <div className="card">
-          <h3 className="font-bold text-purple-800 mb-4">
-            📨 Mensajes de {isRevealed && senderName ? senderName : 'tu Amigo Secreto 🤫'}
-          </h3>
-
-          <div className="space-y-3 max-h-96 overflow-y-auto">
-            {receivedMessages.length === 0 ? (
-              <p className="text-center text-slate-400 py-8">
-                Tu amigo secreto no te envió mensajes todavía 😶
-              </p>
-            ) : (
-              receivedMessages.map((msg) => (
-                <div key={msg.id} className="flex justify-start">
-                  <div className="bg-purple-100 text-purple-800 px-4 py-2 rounded-2xl rounded-bl-sm max-w-sm">
-                    <p>{msg.content}</p>
-                    <p className="text-xs text-purple-500 mt-1">
-                      {new Date(msg.created_at).toLocaleString('es-ES', {
-                        hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short'
-                      })}
-                    </p>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      )}
+        <form onSubmit={handleSend} className="flex gap-2">
+          <input
+            type="text"
+            value={newMessage}
+            onChange={(e) => setNewMessage(e.target.value)}
+            placeholder={
+              activeTab === 'to_receiver'
+                ? `Escribe una pista para ${receiverName.split(' ')[0]}...`
+                : 'Responde o deja una pista a tu amigo secreto...'
+            }
+            className="input-field flex-1"
+          />
+          <button
+            type="submit"
+            disabled={sending || !newMessage.trim()}
+            className="btn-primary !px-4 shrink-0"
+          >
+            {sending ? '⏳' : '📤'}
+          </button>
+        </form>
+      </div>
     </div>
   )
 }

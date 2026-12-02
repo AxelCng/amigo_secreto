@@ -38,7 +38,7 @@ export default function LoginPage() {
       router.push('/dashboard')
       router.refresh()
     } catch {
-      setError('Error al iniciar sesión. Intentá de nuevo.')
+      setError('Error al iniciar sesión. Intenta de nuevo.')
     } finally {
       setLoading(false)
     }
@@ -54,7 +54,7 @@ export default function LoginPage() {
             Iniciar Sesión
           </h1>
           <p className="text-slate-500 mt-2">
-            Ingresá con tu nombre de usuario
+            Ingresa con tu nombre de usuario
           </p>
         </div>
 
@@ -109,9 +109,9 @@ export default function LoginPage() {
           </button>
 
           <p className="text-center text-sm text-slate-500">
-            ¿No tenés cuenta?{' '}
+            ¿No tienes cuenta?{' '}
             <Link href="/register" className="text-emerald-600 font-semibold hover:underline">
-              Registrate acá
+              Regístrate aquí
             </Link>
           </p>
         </form>

@@ -89,7 +89,7 @@ export default function WishlistPage({ params }: { params: { groupId: string } }
     setError('')
 
     if (!editingId && myItems.length >= MAX_WISHLIST_ITEMS) {
-      setError(`Solo podés agregar hasta ${MAX_WISHLIST_ITEMS} opciones en tu wishlist.`)
+      setError(`Solo puedes agregar hasta ${MAX_WISHLIST_ITEMS} opciones en tu wishlist.`)
       return
     }
 
@@ -190,7 +190,7 @@ export default function WishlistPage({ params }: { params: { groupId: string } }
               📝 Mi Wishlist ({myItems.length}/{MAX_WISHLIST_ITEMS})
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Podés cargar hasta {MAX_WISHLIST_ITEMS} opciones de regalo (el link es opcional).
+              Puedes cargar hasta {MAX_WISHLIST_ITEMS} opciones de regalo (el link es opcional).
             </p>
           </div>
           {(canAddMore || showForm) && (
@@ -266,7 +266,7 @@ export default function WishlistPage({ params }: { params: { groupId: string } }
         {myItems.length === 0 ? (
           <div className="card text-center py-8 text-slate-500">
             <p className="text-4xl mb-2">🤔</p>
-            <p>No agregaste nada todavía. ¡Contá qué te gustaría recibir!</p>
+            <p>No agregaste nada todavía. ¡Cuéntanos qué te gustaría recibir!</p>
           </div>
         ) : (
           <div className="space-y-3">

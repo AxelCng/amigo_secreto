@@ -59,7 +59,7 @@ export default function CreateGroupPage() {
 
       router.push(`/groups/${group.id}`)
     } catch {
-      setError('Error inesperado. Intentá de nuevo.')
+      setError('Error inesperado. Intenta de nuevo.')
     } finally {
       setLoading(false)
     }
@@ -79,7 +79,7 @@ export default function CreateGroupPage() {
           Crear Grupo
         </h1>
         <p className="text-slate-500 mt-2">
-          Configurá tu grupo de Amigo Secreto
+          Configura tu grupo de Amigo Secreto
         </p>
       </div>
 

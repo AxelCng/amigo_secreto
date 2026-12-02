@@ -31,7 +31,7 @@ export default function JoinGroupPage() {
         .single()
 
       if (groupError || !group) {
-        setError('Código de invitación inválido. Verificá que esté bien escrito.')
+        setError('Código de invitación inválido. Verifica que esté bien escrito.')
         return
       }
 
@@ -70,7 +70,7 @@ export default function JoinGroupPage() {
 
       router.push(`/groups/${group.id}`)
     } catch {
-      setError('Error inesperado. Intentá de nuevo.')
+      setError('Error inesperado. Intenta de nuevo.')
     } finally {
       setLoading(false)
     }
@@ -90,7 +90,7 @@ export default function JoinGroupPage() {
           Unirse a un Grupo
         </h1>
         <p className="text-slate-500 mt-2">
-          Ingresá el código de invitación que te compartieron
+          Ingresa el código de invitación que te compartieron
         </p>
       </div>
 
@@ -117,7 +117,7 @@ export default function JoinGroupPage() {
             maxLength={6}
           />
           <p className="text-xs text-slate-400 mt-2 text-center">
-            6 caracteres, lo encontrás en la página del grupo
+            6 caracteres, lo encuentras en la página del grupo
           </p>
         </div>
 

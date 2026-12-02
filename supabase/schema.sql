@@ -87,7 +87,7 @@ CREATE TABLE IF NOT EXISTS public.gift_tracking (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 7. Mensajes anónimos
+-- 7. Mensajes anónimos (bidireccionales)
 CREATE TABLE IF NOT EXISTS public.messages (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   group_id UUID REFERENCES public.groups(id) ON DELETE CASCADE NOT NULL,
@@ -95,8 +95,63 @@ CREATE TABLE IF NOT EXISTS public.messages (
   receiver_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
   content TEXT NOT NULL,
   is_anonymous BOOLEAN DEFAULT TRUE,
+  is_from_receiver BOOLEAN DEFAULT FALSE,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Migración segura si la tabla messages ya existía
+ALTER TABLE public.messages
+  ADD COLUMN IF NOT EXISTS is_from_receiver BOOLEAN DEFAULT FALSE;
+
+-- Función segura para responder a tu amigo secreto sin revelar su identidad
+CREATE OR REPLACE FUNCTION public.reply_to_secret_santa(
+  p_group_id UUID,
+  p_content TEXT
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_user_id UUID := auth.uid();
+  v_giver_id UUID;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'No autenticado';
+  END IF;
+
+  IF p_content IS NULL OR LENGTH(TRIM(p_content)) = 0 THEN
+    RAISE EXCEPTION 'El mensaje no puede estar vacío';
+  END IF;
+
+  SELECT giver_id INTO v_giver_id
+  FROM public.assignments
+  WHERE group_id = p_group_id AND receiver_id = v_user_id
+  LIMIT 1;
+
+  IF v_giver_id IS NULL THEN
+    RAISE EXCEPTION 'No se encontró tu amigo secreto en este grupo';
+  END IF;
+
+  INSERT INTO public.messages (
+    group_id,
+    sender_id,
+    receiver_id,
+    content,
+    is_anonymous,
+    is_from_receiver
+  )
+  VALUES (
+    p_group_id,
+    v_user_id,
+    v_giver_id,
+    TRIM(p_content),
+    FALSE,
+    TRUE
+  );
+END;
+$$;
 
 -- ============================================================
 -- ROW LEVEL SECURITY (RLS)

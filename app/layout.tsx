@@ -3,7 +3,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'Amigo Secreto 🎁',
-  description: 'Organizá el amigo secreto con tu equipo de trabajo',
+  description: 'Organiza el amigo secreto con tu equipo de trabajo',
 }
 
 export default function RootLayout({

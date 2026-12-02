@@ -117,7 +117,7 @@ export default function GroupPage({ params }: { params: { groupId: string } }) {
       }
 
       const confirmed = window.confirm(
-        `¿Confirmás realizar el sorteo ahora con los ${freshMembers.length} participantes actuales? Una vez sorteado no se podrán unir más personas.`
+        `¿Confirmas realizar el sorteo ahora con los ${freshMembers.length} participantes actuales? Una vez sorteado no se podrán unir más personas.`
       )
       if (!confirmed) return
 
@@ -165,7 +165,7 @@ export default function GroupPage({ params }: { params: { groupId: string } }) {
   async function handleReveal() {
     if (!group || revealLoading) return
     const confirmed = window.confirm(
-      '¿Seguro que querés revelar todos los amigos secretos? Todos los participantes podrán ver quién les regaló.'
+      '¿Seguro que quieres revelar todos los amigos secretos? Todos los participantes podrán ver quién les regaló.'
     )
     if (!confirmed) return
 
@@ -256,7 +256,7 @@ export default function GroupPage({ params }: { params: { groupId: string } }) {
             </button>
           </div>
           <p className="text-sm text-emerald-600 mt-2">
-            Compartí este código con tus compañeros para que se unan al grupo.
+            Comparte este código con tus compañeros para que se unan al grupo.
           </p>
         </div>
       )}

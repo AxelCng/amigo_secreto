@@ -34,5 +34,5 @@ export function realizarSorteo(participantIds: string[]): SorteoAssignment[] {
     attempts++
   }
 
-  throw new Error('No se pudo generar un sorteo válido. Intentá de nuevo.')
+  throw new Error('No se pudo generar un sorteo válido. Intenta de nuevo.')
 }
