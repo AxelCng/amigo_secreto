@@ -18,6 +18,7 @@ export default function GroupPage({ params }: { params: { groupId: string } }) {
   const [loading, setLoading] = useState(true)
   const [sorteoLoading, setSorteoLoading] = useState(false)
   const [revealLoading, setRevealLoading] = useState(false)
+  const [deleteLoading, setDeleteLoading] = useState(false)
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
 
@@ -183,6 +184,33 @@ export default function GroupPage({ params }: { params: { groupId: string } }) {
       await loadData()
     } finally {
       setRevealLoading(false)
+    }
+  }
+
+  async function handleDeleteGroup() {
+    if (!group || deleteLoading) return
+    const confirmed = window.confirm(
+      `¿Seguro que quieres eliminar el grupo "${group.name}"? Se borrarán únicamente este grupo, sus wishlists y mensajes. Tus demás grupos y usuarios no se verán afectados.`
+    )
+    if (!confirmed) return
+
+    setDeleteLoading(true)
+    setError('')
+    try {
+      const { error: deleteError } = await supabase
+        .from('groups')
+        .delete()
+        .eq('id', group.id)
+
+      if (deleteError) {
+        setError('No se pudo eliminar el grupo: ' + deleteError.message)
+        return
+      }
+
+      router.push('/dashboard')
+      router.refresh()
+    } finally {
+      setDeleteLoading(false)
     }
   }
 
@@ -356,6 +384,27 @@ export default function GroupPage({ params }: { params: { groupId: string } }) {
           })}
         </div>
       </div>
+
+      {/* Admin: Delete Group */}
+      {isAdmin && (
+        <div className="card border border-red-200 bg-red-50/40">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h3 className="font-bold text-red-800">🗑️ Eliminar este grupo</h3>
+              <p className="text-sm text-red-600 mt-0.5">
+                Solo elimina este grupo y su contenido; no afecta a tus demás grupos ni usuarios.
+              </p>
+            </div>
+            <button
+              onClick={handleDeleteGroup}
+              disabled={deleteLoading}
+              className="btn-danger w-full sm:w-auto shrink-0"
+            >
+              {deleteLoading ? '⏳ Eliminando...' : '🗑️ Eliminar grupo'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

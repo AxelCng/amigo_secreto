@@ -178,6 +178,8 @@ CREATE POLICY "Crear grupos"
   ON public.groups FOR INSERT TO authenticated WITH CHECK (auth.uid() = admin_id);
 CREATE POLICY "Admin actualiza grupo"
   ON public.groups FOR UPDATE TO authenticated USING (auth.uid() = admin_id);
+CREATE POLICY "Admin elimina grupo"
+  ON public.groups FOR DELETE TO authenticated USING (auth.uid() = admin_id);
 
 -- Group Members: miembros del grupo pueden ver y unirse
 CREATE POLICY "Ver miembros"
