@@ -11,6 +11,7 @@ Web app para organizar el Amigo Secreto con tu equipo: sorteo automático, wishl
    - Asegurate de tener **Confirm email** DESACTIVADO (para que la gente se registre solo con nombre, apellido y contraseña sin confirmar correo).
 3. En **SQL Editor → New Query**:
    - Copiá y ejecutá todo el contenido de [`supabase/schema.sql`](./supabase/schema.sql).
+   - Si el proyecto ya estaba configurado, ejecutá [`supabase/migrations/20261205000000_undo_group_draw.sql`](./supabase/migrations/20261205000000_undo_group_draw.sql) para habilitar la opción de deshacer sorteos.
 4. En **Settings → API**:
    - Copiá tu **Project URL** y **anon public key**.
 

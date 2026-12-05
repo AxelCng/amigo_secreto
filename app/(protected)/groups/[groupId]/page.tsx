@@ -17,6 +17,7 @@ export default function GroupPage({ params }: { params: { groupId: string } }) {
   const [userId, setUserId] = useState<string>('')
   const [loading, setLoading] = useState(true)
   const [sorteoLoading, setSorteoLoading] = useState(false)
+  const [undoLoading, setUndoLoading] = useState(false)
   const [revealLoading, setRevealLoading] = useState(false)
   const [deleteLoading, setDeleteLoading] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -70,6 +71,9 @@ export default function GroupPage({ params }: { params: { groupId: string } }) {
           .single()
         if (receiverData) setReceiverProfile(receiverData)
       }
+    } else {
+      setAssignment(null)
+      setReceiverProfile(null)
     }
 
     setLoading(false)
@@ -184,6 +188,37 @@ export default function GroupPage({ params }: { params: { groupId: string } }) {
       await loadData()
     } finally {
       setRevealLoading(false)
+    }
+  }
+
+  async function handleUndoDraw() {
+    if (!group || undoLoading) return
+
+    const revealedWarning = group.is_revealed
+      ? '\n\nEl sorteo ya fue revelado y no será posible ocultar la información que ya vieron los participantes.'
+      : ''
+    const confirmed = window.confirm(
+      `¿Deshacer el sorteo de "${group.name}"? Se borrarán las asignaciones, el seguimiento de regalos y los mensajes del grupo. También se liberarán los regalos marcados.${revealedWarning}`
+    )
+    if (!confirmed) return
+
+    setUndoLoading(true)
+    setError('')
+    try {
+      const { error: undoError } = await supabase.rpc('undo_group_draw', {
+        p_group_id: group.id,
+      })
+
+      if (undoError) {
+        setError('No se pudo deshacer el sorteo: ' + undoError.message)
+        return
+      }
+
+      await loadData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error inesperado al deshacer el sorteo.')
+    } finally {
+      setUndoLoading(false)
     }
   }
 
@@ -354,6 +389,23 @@ export default function GroupPage({ params }: { params: { groupId: string } }) {
             className="bg-purple-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-purple-700 transition-all shadow-md"
           >
             {revealLoading ? '⏳ Revelando...' : '🎉 Revelar a todos'}
+          </button>
+        </div>
+      )}
+
+      {/* Admin: Undo Draw */}
+      {isAdmin && group.is_drawn && (
+        <div className="card border border-amber-200 bg-amber-50/50">
+          <h3 className="font-bold text-amber-800 mb-2">↩️ Deshacer el sorteo</h3>
+          <p className="text-sm text-amber-700 mb-4">
+            Vuelve a habilitar el código de invitación para que se una alguien más y puedas sortear de nuevo.
+          </p>
+          <button
+            onClick={handleUndoDraw}
+            disabled={undoLoading}
+            className="bg-amber-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-amber-700 transition-all shadow-md disabled:opacity-50"
+          >
+            {undoLoading ? '⏳ Deshaciendo...' : '↩️ Deshacer sorteo'}
           </button>
         </div>
       )}
